@@ -2,11 +2,16 @@
  * JOGO DA MEMÓRIA COM INTERFACE GRÁFICA (Allegro 5)
  * Algoritmos II - UTFPR Dois Vizinhos
  *
+ * Tema: amigos do grupo (11 fotos na pasta imagens).
+ * Compilar (Windows, GCC do MSYS2 UCRT64):
+ *   gcc jogo_memoria_allegro.c -o jogo.exe -lallegro -lallegro_main
+ *       -lallegro_font -lallegro_primitives -lallegro_image -lm
+ *   (Digite o comando em uma única linha.)
  * Compilar (Linux):
  *   gcc jogo_memoria_allegro.c -o jogo_memoria_allegro \
- *       $(pkg-config --cflags --libs allegro-5 allegro_primitives-5 allegro_font-5) -lm
+ *       $(pkg-config --cflags --libs allegro-5 allegro_primitives-5 allegro_font-5 allegro_image-5) -lm
  *
- * Dependências: allegro, allegro_primitives e allegro_font
+ * Dependências: allegro, allegro_primitives, allegro_font e allegro_image
  * (a fonte usada é a embutida no próprio Allegro, não precisa de arquivo .ttf).
  *
  * Como jogar: clique em duas cartas por turno. Par igual = ganha pontos e as
@@ -25,6 +30,7 @@
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_primitives.h>
 #include <allegro5/allegro_font.h>
+#include <allegro5/allegro_image.h>
 
 /* ------------------------- CONSTANTES ------------------------- */
 
@@ -46,11 +52,11 @@
 #define ENCONTRADA  2     /* par encontrado, removida do jogo        */
 
 /* Cores usadas na interface */
-#define COR_FUNDO   al_map_rgb(22, 30, 54)
-#define COR_TEXTO   al_map_rgb(240, 244, 255)
-#define COR_SUAVE   al_map_rgb(150, 165, 200)
-#define COR_OK      al_map_rgb(110, 220, 140)
-#define COR_ERRO    al_map_rgb(255, 120, 110)
+#define COR_FUNDO   al_map_rgb(37, 16, 68)
+#define COR_TEXTO   al_map_rgb(255, 250, 255)
+#define COR_SUAVE   al_map_rgb(232, 200, 255)
+#define COR_OK      al_map_rgb(104, 245, 160)
+#define COR_ERRO    al_map_rgb(255, 113, 130)
 
 /* Posição/tamanho do painel de confirmação (caixa "Salvar antes de sair?") */
 #define PAINEL_X 150
@@ -59,6 +65,7 @@
 #define PAINEL_H 270
 
 #define MAX_BOTOES 8
+#define MAX_FOTOS 11
 
 /* ------------------------- TIPOS ------------------------- */
 
@@ -131,6 +138,29 @@ typedef struct {
 } Layout;
 
 static ALLEGRO_FONT *g_fonte = NULL;   /* fonte embutida do Allegro */
+/* Um ponteiro para cada foto. Cartas com o mesmo valor usam a mesma imagem. */
+static ALLEGRO_BITMAP *g_fotos[MAX_FOTOS] = { NULL };
+
+/* Carrega as imagens uma única vez, depois de criar a janela. */
+static void carregarFotos(void) {
+    char caminho[64];
+    for (int i = 0; i < MAX_FOTOS; i++) {
+        snprintf(caminho, sizeof(caminho), "imagens/foto%02d.png", i + 1);
+        g_fotos[i] = al_load_bitmap(caminho);
+        if (g_fotos[i] == NULL)
+            fprintf(stderr, "Aviso: não foi possível carregar %s. Usando forma geométrica.\n", caminho);
+    }
+}
+
+/* Libera as imagens antes de destruir a janela do Allegro. */
+static void liberarFotos(void) {
+    for (int i = 0; i < MAX_FOTOS; i++) {
+        if (g_fotos[i] != NULL) {
+            al_destroy_bitmap(g_fotos[i]);
+            g_fotos[i] = NULL;
+        }
+    }
+}
 
 /* ------------------------- MATRIZ DINÂMICA ------------------------- */
 
@@ -443,18 +473,32 @@ static void desenharCarta(float cx, float cy, float w, float h,
                                      al_map_rgba(0, 0, 0, 90));
 
     if (anim > 0.5f) {
-        /* frente: fundo claro + forma colorida */
-        al_draw_filled_rounded_rectangle(-hw, -hh, hw, hh, r, r, al_map_rgb(250, 247, 238));
-        al_draw_rounded_rectangle(-hw, -hh, hw, hh, r, r, al_map_rgb(70, 70, 80), 2);
-        desenharForma(valor, (w < h ? w : h) * 0.28f);
+        /* frente: fundo claro + foto correspondente ao valor da carta */
+        al_draw_filled_rounded_rectangle(-hw, -hh, hw, hh, r, r, al_map_rgb(255, 246, 253));
+        al_draw_rounded_rectangle(-hw, -hh, hw, hh, r, r, al_map_rgb(89, 245, 228), 2);
+        /* Os valores vão de 1 a 11; os índices do vetor vão de 0 a 10. */
+        ALLEGRO_BITMAP *foto = g_fotos[valor - 1];
+        if (foto != NULL) {
+            /* Deixa uma pequena moldura e mantém a proporção da imagem. */
+            float margem = w * 0.07f;
+            float fw = (float) al_get_bitmap_width(foto);
+            float fh = (float) al_get_bitmap_height(foto);
+            float escala = fminf((w - 2 * margem) / fw, (h - 2 * margem) / fh);
+            float largura = fw * escala, altura = fh * escala;
+            al_draw_scaled_bitmap(foto, 0, 0, fw, fh,
+                                  -largura / 2, -altura / 2, largura, altura, 0);
+        } else {
+            /* Se faltar uma foto, o jogo continua usando a forma original. */
+            desenharForma(valor, (w < h ? w : h) * 0.28f);
+        }
     } else {
-        /* verso: azul com moldura e um losango no centro */
-        ALLEGRO_COLOR fundo = hover ? al_map_rgb(70, 115, 190) : al_map_rgb(41, 77, 140);
+        /* verso: violeta com moldura turquesa e losango amarelo */
+        ALLEGRO_COLOR fundo = hover ? al_map_rgb(146, 79, 238) : al_map_rgb(113, 58, 209);
         al_draw_filled_rounded_rectangle(-hw, -hh, hw, hh, r, r, fundo);
         al_draw_rounded_rectangle(-hw, -hh, hw, hh, r, r,
-                                  hover ? al_map_rgb(255, 255, 255) : al_map_rgb(150, 190, 255), 2);
-        al_draw_rectangle(-hw + 7, -hh + 7, hw - 7, hh - 7, al_map_rgb(110, 150, 215), 1.5f);
-        poligono(0, 0, w * 0.22f, 4, -PI / 2, al_map_rgb(190, 215, 255));
+                                  hover ? al_map_rgb(255, 255, 255) : al_map_rgb(89, 245, 228), 2);
+        al_draw_rectangle(-hw + 7, -hh + 7, hw - 7, hh - 7, al_map_rgb(196, 163, 255), 1.5f);
+        poligono(0, 0, w * 0.22f, 4, -PI / 2, al_map_rgb(255, 219, 87));
     }
     usarIdentidade();
 }
@@ -563,13 +607,13 @@ static int montarBotoes(const App *app, Botao *b) {
 
 static void desenharBotao(const App *app, const Botao *b) {
     int hover = dentro(app->mx, app->my, b->x, b->y, b->w, b->h);
-    ALLEGRO_COLOR fundo = hover ? al_map_rgb(72, 120, 200) : al_map_rgb(48, 86, 160);
+    ALLEGRO_COLOR fundo = hover ? al_map_rgb(202, 40, 142) : al_map_rgb(184, 34, 128);
 
     al_draw_filled_rounded_rectangle(b->x + 2, b->y + 5, b->x + b->w + 2, b->y + b->h + 5,
                                      10, 10, al_map_rgba(0, 0, 0, 80));
     al_draw_filled_rounded_rectangle(b->x, b->y, b->x + b->w, b->y + b->h, 10, 10, fundo);
     al_draw_rounded_rectangle(b->x, b->y, b->x + b->w, b->y + b->h, 10, 10,
-                              al_map_rgb(150, 190, 255), 2);
+                              al_map_rgb(255, 133, 207), 2);
 
     float escala = (b->h >= 50) ? 3 : 2;
     float alt = al_get_font_line_height(g_fonte) * escala;
@@ -613,7 +657,7 @@ static void desenharTabuleiro(const App *app) {
             al_draw_rounded_rectangle(cx - lay.w / 2, cy - lay.h / 2,
                                       cx + lay.w / 2, cy + lay.h / 2,
                                       lay.w * 0.1f, lay.w * 0.1f,
-                                      al_map_rgb(45, 56, 88), 1.5f);
+                                      al_map_rgb(71, 43, 108), 1.5f);
         } else {
             desenharCarta(cx, cy, lay.w, lay.h, c->valor, jogo->anim[idx],
                           idx == hover && c->estado == OCULTA);
@@ -622,15 +666,15 @@ static void desenharTabuleiro(const App *app) {
 }
 
 static void desenharMenu(const App *app) {
-    texto("JOGO DA MEMÓRIA", JANELA_W / 2, 80, 6, COR_TEXTO, ALLEGRO_ALIGN_CENTRE);
-    texto("Encontre todos os pares!", JANELA_W / 2, 150, 2, COR_SUAVE, ALLEGRO_ALIGN_CENTRE);
+    texto("JOGO DA MEMÓRIA", JANELA_W / 2, 80, 6, al_map_rgb(255, 219, 87), ALLEGRO_ALIGN_CENTRE);
+    texto("Edição amigos - encontre todos os pares!", JANELA_W / 2, 150, 2, COR_SUAVE, ALLEGRO_ALIGN_CENTRE);
     for (int k = 0; k < 5; k++)   /* cartas decorativas */
         desenharCarta(JANELA_W / 2 + (k - 2) * 90, 250, 60, 84, k + 1, 1.0f, 0);
     desenharMensagem(app, JANELA_W / 2, 640, ALLEGRO_ALIGN_CENTRE);
 }
 
 static void desenharQuantidade(const App *app) {
-    texto("Quantas cartas?", JANELA_W / 2, 100, 5, COR_TEXTO, ALLEGRO_ALIGN_CENTRE);
+    texto("Quantas cartas?", JANELA_W / 2, 100, 5, al_map_rgb(255, 219, 87), ALLEGRO_ALIGN_CENTRE);
     texto("Escolha um número par de 18 a 22", JANELA_W / 2, 180, 2, COR_SUAVE,
           ALLEGRO_ALIGN_CENTRE);
     desenharMensagem(app, JANELA_W / 2, 640, ALLEGRO_ALIGN_CENTRE);
@@ -664,9 +708,9 @@ static void desenharJogo(const App *app) {
     /* Caixa de confirmação por cima de tudo, com o fundo escurecido */
     al_draw_filled_rectangle(0, 0, JANELA_W, JANELA_H, al_map_rgba(0, 0, 0, 170));
     al_draw_filled_rounded_rectangle(PAINEL_X, PAINEL_Y, PAINEL_X + PAINEL_W,
-                                     PAINEL_Y + PAINEL_H, 16, 16, al_map_rgb(32, 44, 78));
+                                     PAINEL_Y + PAINEL_H, 16, 16, al_map_rgb(65, 28, 108));
     al_draw_rounded_rectangle(PAINEL_X, PAINEL_Y, PAINEL_X + PAINEL_W,
-                              PAINEL_Y + PAINEL_H, 16, 16, al_map_rgb(150, 190, 255), 2);
+                              PAINEL_Y + PAINEL_H, 16, 16, al_map_rgb(255, 133, 207), 2);
     texto("Salvar o jogo?", JANELA_W / 2, PAINEL_Y + 30, 3, COR_TEXTO, ALLEGRO_ALIGN_CENTRE);
     texto(app->destino == DEST_MENU ? "Você voltará ao menu inicial."
                                     : "O programa será encerrado.",
@@ -951,7 +995,8 @@ int main(int argc, char **argv) {
     (void) argv;
 
     /* ----- inicialização do Allegro ----- */
-    if (!al_init() || !al_init_primitives_addon() || !al_init_font_addon()) {
+    if (!al_init() || !al_init_primitives_addon() || !al_init_font_addon() ||
+        !al_init_image_addon()) {
         fprintf(stderr, "Erro: falha ao inicializar o Allegro.\n");
         return 1;
     }
@@ -977,7 +1022,10 @@ int main(int argc, char **argv) {
         if (display) al_destroy_display(display);
         return 1;
     }
-    al_set_window_title(display, "Jogo da Memória");
+    al_set_window_title(display, "Jogo da Memória - Amigos");
+    /* Filtragem suave ao reduzir as fotos para o tamanho das cartas. */
+    al_set_new_bitmap_flags(al_get_new_bitmap_flags() | ALLEGRO_MIN_LINEAR | ALLEGRO_MAG_LINEAR);
+    carregarFotos();
 
     al_register_event_source(fila, al_get_display_event_source(display));
     al_register_event_source(fila, al_get_keyboard_event_source());
@@ -1042,6 +1090,8 @@ int main(int argc, char **argv) {
 
     /* ----- limpeza ----- */
     liberarJogo(&app.jogo);
+    liberarFotos();
+    al_shutdown_image_addon();
     al_destroy_font(g_fonte);
     al_destroy_event_queue(fila);
     al_destroy_timer(timer);

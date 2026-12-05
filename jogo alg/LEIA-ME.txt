@@ -1,0 +1,20 @@
+JOGO DA MEMÓRIA — EDIÇÃO AMIGOS
+
+Copie jogo_memoria_allegro.c e a pasta imagens para a pasta "jogo alg" do projeto original.
+Substitua o .c quando solicitado (guarde uma cópia do original se quiser).
+Não é necessário apagar jogo_salvo.bin; o formato foi preservado.
+
+Abra o terminal PowerShell do VS Code na pasta "jogo alg".
+Se estiver na pasta principal, execute: cd "jogo alg"
+
+Execute estes comandos, um por vez:
+
+$env:Path = "C:\msys64\ucrt64\bin;" + $env:Path
+gcc jogo_memoria_allegro.c -o jogo.exe -lallegro -lallegro_main -lallegro_font -lallegro_primitives -lallegro_image -lm
+.\jogo.exe
+
+Mantenha a pasta imagens ao lado do código e execute o programa a partir dessa pasta.
+As fotos são foto01.png até foto11.png. Não é preciso duplicá-las: o jogo cria os pares automaticamente.
+Caso falte uma foto, a carta usa a forma geométrica original e um aviso aparece no terminal.
+As fotos foram recortadas para retirar barras e interfaces de celular e redimensionadas sem deformar.
+Peça autorização dos amigos antes de publicar as fotos em repositório público.
