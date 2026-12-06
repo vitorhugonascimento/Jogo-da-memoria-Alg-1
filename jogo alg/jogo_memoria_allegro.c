@@ -283,14 +283,15 @@ int existeSave(void) {
  * Se houver uma carta virada no meio do turno, ela é gravada como OCULTA
  * (senão, ao carregar, ficaria uma carta "presa" virada). */
 int salvarJogo(const Jogo *jogo) {
-    FILE *f = fopen(ARQUIVO_SAVE, "wb");
-    if (f == NULL)
-        return 0;
-
     int colunas = jogo->info.colunas;
     Carta *linha = (Carta *) malloc(colunas * sizeof(Carta));
-    if (linha == NULL) {
-        fclose(f);
+    if (linha == NULL)
+        return 0;
+
+    /* Só abre o arquivo depois de conseguir alocar a memória necessária. */
+    FILE *f = fopen(ARQUIVO_SAVE, "wb");
+    if (f == NULL) {
+        free(linha);
         return 0;
     }
 
@@ -304,7 +305,10 @@ int salvarJogo(const Jogo *jogo) {
     }
 
     free(linha);
-    fclose(f);
+    /* fclose também grava os dados que ainda estão no buffer do arquivo.
+     * Se essa gravação falhar, não podemos informar que o jogo foi salvo. */
+    if (fclose(f) != 0)
+        ok = 0;
     return ok;
 }
 
@@ -339,6 +343,10 @@ int carregarJogo(Jogo *jogo) {
     }
 
     int encontradas = 0, valido = 1;
+    /* Conta as cartas de cada valor e quantas já foram encontradas.
+     * A posição 0 do vetor não é usada: os valores vão de 1 a 11. */
+    int quantidade[MAX_FOTOS + 1] = {0};
+    int encontradasPorValor[MAX_FOTOS + 1] = {0};
     for (int i = 0; valido && i < cab.linhas; i++) {
         if (fread(m[i], sizeof(Carta), cab.colunas, f) != (size_t) cab.colunas) {
             valido = 0;
@@ -347,15 +355,27 @@ int carregarJogo(Jogo *jogo) {
         for (int j = 0; j < cab.colunas; j++) {
             Carta *k = &m[i][j];
             if (k->valor < 1 || k->valor > cab.total / 2 ||
-                k->estado < OCULTA || k->estado > ENCONTRADA)
+                k->estado < OCULTA || k->estado > ENCONTRADA) {
                 valido = 0;
+                break;
+            }
+            quantidade[k->valor]++;
             if (k->estado == VIRADA)
                 k->estado = OCULTA;
-            if (k->estado == ENCONTRADA)
+            if (k->estado == ENCONTRADA) {
                 encontradas++;
+                encontradasPorValor[k->valor]++;
+            }
         }
     }
     fclose(f);
+
+    /* Cada valor deve aparecer exatamente duas vezes. Um par encontrado
+     * também precisa ter as duas cartas encontradas, nunca apenas uma. */
+    for (int valor = 1; valido && valor <= cab.total / 2; valor++) {
+        if (quantidade[valor] != 2 || encontradasPorValor[valor] == 1)
+            valido = 0;
+    }
 
     if (!valido || encontradas != 2 * cab.pares) {
         liberarMatriz(m, cab.linhas);
@@ -758,10 +778,12 @@ static void resolverPar(App *app) {
         c2->estado = ENCONTRADA;
         jogo->info.pontos += PTS_ACERTO;
         jogo->info.pares++;
+        setMensagem(app, "Par encontrado! +10", COR_OK, 1.2);
     } else {
         c1->estado = OCULTA;
         c2->estado = OCULTA;
         jogo->info.pontos -= PTS_ERRO;
+        setMensagem(app, "Não é um par... -2", COR_ERRO, 1.2);
     }
     jogo->primeira = -1;
     jogo->segunda = -1;
@@ -798,15 +820,13 @@ static void selecionarCarta(App *app, int idx) {
         return;
     }
 
-    /* segunda carta: mostra o resultado e espera um tempo antes de resolver */
+    /* Mostra a segunda carta antes de atualizar a pontuação e o aviso. */
     jogo->segunda = idx;
     jogo->aguardando = 1;
     if (cartaIdx(jogo, jogo->primeira)->valor == c->valor) {
         jogo->tempoResolver = al_get_time() + TEMPO_ACERTO;
-        setMensagem(app, "Par encontrado! +10", COR_OK, TEMPO_ACERTO + 0.4);
     } else {
         jogo->tempoResolver = al_get_time() + TEMPO_ERRO;
-        setMensagem(app, "Não é um par... -2", COR_ERRO, TEMPO_ERRO + 0.4);
     }
 }
 
