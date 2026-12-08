@@ -18,3 +18,5 @@ As fotos são foto01.png até foto11.png. Não é preciso duplicá-las: o jogo c
 Caso falte uma foto, a carta usa a forma geométrica original e um aviso aparece no terminal.
 As fotos foram recortadas para retirar barras e interfaces de celular e redimensionadas sem deformar.
 Peça autorização dos amigos antes de publicar as fotos em repositório público.
+
+cd "C:\Users\Cliente\Downloads\jogo alg\jogo alg\Jogo-da-memoria-Alg-1\jogo alg"
