@@ -1,20 +1,6 @@
 /*
- * JOGO DA MEMÓRIA — INTERFACE GRÁFICA (Allegro 5)  [bônus do trabalho]
- * Algoritmos II — UTFPR Dois Vizinhos
- *
- * Tema: amigos do grupo. As cartas mostram 11 fotos da pasta "imagens":
- *   imagens/foto01.png ... imagens/foto11.png
- * Se alguma foto faltar, a carta usa uma forma colorida no lugar (o jogo não quebra).
- *
- * Compilar (Linux):
- *   gcc jogo_memoria_allegro.c -o jogo_memoria_allegro \
- *       $(pkg-config --cflags --libs allegro-5 allegro_primitives-5 allegro_font-5 allegro_image-5) -lm
- * Compilar (Windows, MSYS2 UCRT64) — tudo em uma única linha:
- *   gcc jogo_memoria_allegro.c -o jogo.exe -lallegro -lallegro_main -lallegro_font
- *       -lallegro_primitives -lallegro_image -lm
- *
- * IMPORTANTE: rode o programa a partir da pasta que contém "imagens/" — os caminhos
- * das fotos e o arquivo jogo_salvo.bin são relativos à pasta onde o programa é executado.
+ * JOGO DA MEMÓRIA - Algoritmos II — UTFPR Dois Vizinhos
+ * Alicia Bordignon- Vitor Nascimento - Arthur Balas 
  *
  * Como jogar: clique em duas cartas por turno.
  *   Par igual     -> +10 pontos e as cartas somem.
